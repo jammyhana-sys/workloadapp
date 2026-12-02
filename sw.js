@@ -1,6 +1,6 @@
 // Service worker: ทำให้แอปเปิดได้แม้ไม่มีเน็ต (ข้อมูลบันทึกงานอยู่ใน localStorage อยู่แล้ว)
-const VER = 'timesheet-v2';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
+const VER = 'timesheet-v385';
+const SHELL = ['./', './index.html', './install.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VER).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -12,10 +12,14 @@ self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET') return;
   // การล็อกอิน Microsoft ต้องไปที่เครือข่ายเสมอ ห้ามแคช
-  if (/login\.microsoftonline\.com|login\.live\.com|graph\.microsoft\.com/.test(url.hostname)) return;
+  if (/login\.microsoftonline\.com|login\.live\.com|graph\.microsoft\.com|supabase\.co|supabase\.in/.test(url.hostname)) return;
   // เปิดหน้าแอป: ลองเครือข่ายก่อนเพื่อรับเวอร์ชันใหม่ ถ้าไม่ได้ใช้แคช
+  if (req.mode === 'navigate' && /\/promotion(-login)?\.html$/.test(url.pathname)) {   // หน้า Promotion เป็นแอปแยก — ห้ามเขียนทับแคช index.html ของแอปหลัก
+    e.respondWith(fetch(req, { cache: 'no-store' }).then(r => { caches.open(VER).then(c => c.put(req, r.clone())); return r; }).catch(() => caches.match(req)));
+    return;
+  }
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(r => { caches.open(VER).then(c => c.put('./index.html', r.clone())); return r; })
+    e.respondWith(fetch(req, { cache: 'no-store' }).then(r => { caches.open(VER).then(c => c.put('./index.html', r.clone())); return r; })
       .catch(() => caches.match('./index.html')));
     return;
   }
